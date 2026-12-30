@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     seat_ttl_seconds: int = Field(default=300, ge=1, le=86400)
     mcp_allowed_hosts: str = "localhost,localhost:*,127.0.0.1,127.0.0.1:*,testserver"
     admin_bootstrap_key: str = ""
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
     # Phase 2: Compression thresholds (uncompressed events per room)
     compress_threshold_starter: int = Field(default=25, ge=1)
@@ -68,6 +69,10 @@ class Settings(BaseSettings):
     @property
     def allowed_hosts_list(self) -> list[str]:
         return [host.strip() for host in self.mcp_allowed_hosts.split(",") if host.strip()]
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
     @property
     def migration_url(self) -> str:

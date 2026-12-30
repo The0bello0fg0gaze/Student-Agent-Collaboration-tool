@@ -9,6 +9,8 @@ def test_redact_common_provider_keys() -> None:
         ("AWS AKIAIOSFODNN7EXAMPLE", "AKIAIOSFODNN7EXAMPLE"),
         ("Slack xoxb-1234567890-1234567890-abcdefgh", "xoxb-1234567890"),
         ("Google AIzaSyA1234567890abcdefghijklmnopqrstu", "AIzaSyA1234567890"),
+        ("xAI " + "xai-" + "1234567890abcdefghijklmnop", "xai-" + "1234567890"),
+        ("GoogleAQ " + "AQ." + "1234567890abcdefghijklmnop", "AQ." + "1234567890"),
         ("Stripe " + "sk" + "_live_" + "51AbCdEfGhIjKlMnOpQrStUv", "sk" + "_live_" + "51AbCdEf"),
         ("Board brd_live_abcdefghijklmnopqrstuvwxyz012345", "brd_live_abcdef"),
     ]

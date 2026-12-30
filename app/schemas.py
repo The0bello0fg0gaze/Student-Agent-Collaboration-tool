@@ -111,3 +111,87 @@ class CompressRoomResponse(BaseModel):
     enqueued: bool
     already_queued: bool
     reason: str
+
+
+class MeResponse(BaseModel):
+    room_id: UUID
+    token_id: UUID
+    member_name: str
+    role: TokenRole
+    plan_tier: PlanTier
+    max_seats: int
+
+
+class TaskOut(BaseModel):
+    id: UUID
+    room_id: UUID
+    title: str
+    status: TaskStatus
+    assignee: str | None = None
+    repo: str | None = None
+    branch: str | None = None
+    contracts: list[str]
+    summary: str
+    updated_at: datetime
+    active_lease: LeaseOut | None = None
+
+
+class CreateTaskRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=300)
+    status: TaskStatus = "todo"
+    assignee: str | None = Field(default=None, max_length=120)
+    repo: str | None = Field(default=None, max_length=200)
+    branch: str | None = Field(default=None, max_length=200)
+    contracts: list[str] = Field(default_factory=list)
+    summary: str = Field(default="", max_length=4000)
+
+
+class UpdateTaskRequest(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=300)
+    status: TaskStatus | None = None
+    assignee: str | None = Field(default=None, max_length=120)
+    repo: str | None = Field(default=None, max_length=200)
+    branch: str | None = Field(default=None, max_length=200)
+    contracts: list[str] | None = None
+    summary: str | None = Field(default=None, max_length=4000)
+
+
+class TokenListItem(BaseModel):
+    id: UUID
+    room_id: UUID
+    member_name: str
+    role: TokenRole
+    revoked_at: datetime | None = None
+    last_seen_at: datetime | None = None
+    created_at: datetime
+    seat_active: bool = False
+    seat_ttl_seconds: int = 0
+
+
+class EventOut(BaseModel):
+    id: UUID
+    room_id: UUID
+    task_id: UUID | None = None
+    actor: str
+    event_type: str
+    payload: dict[str, Any]
+    compressed: bool
+    created_at: datetime
+
+
+class EventListResponse(BaseModel):
+    items: list[EventOut]
+    total: int
+    limit: int
+    offset: int
+
+
+class LeaseConflictEdge(BaseModel):
+    lease_a_id: UUID
+    lease_b_id: UUID
+    task_a_id: UUID
+    task_b_id: UUID
+    owner_a: str
+    owner_b: str
+    overlapping_paths: list[dict[str, str]]
+    overlapping_contracts: list[str]

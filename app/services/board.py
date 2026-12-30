@@ -4,10 +4,10 @@ from typing import Any
 from uuid import UUID
 
 from redis.asyncio import Redis
-from sqlalchemy import and_, desc, func, select
+from sqlalchemy import String, and_, desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Digest, Event, Lease, Room, Task
+from app.models import ApiToken, Digest, Event, Lease, Room, Task
 from app.services.conflicts import detect_lease_conflicts
 from app.services.redaction import redact_text, redact_value
 from app.services.seats import list_active_seats, refresh_active_seat
@@ -633,3 +633,285 @@ async def handoff_and_release(
         "redacted_count": redacted_count,
         "created_at": event.created_at.isoformat(),
     }
+
+
+def _lease_to_dict(lease: Lease) -> dict[str, Any]:
+    return {
+        "id": lease.id,
+        "task_id": lease.task_id,
+        "owner": lease.owner,
+        "paths": lease.paths or [],
+        "contracts": lease.contracts or [],
+        "mode": lease.mode,
+        "expires_at": lease.expires_at,
+        "last_heartbeat": lease.last_heartbeat,
+        "override_reason": lease.override_reason,
+    }
+
+
+def _task_to_dict(task: Task, active_lease: Lease | None = None) -> dict[str, Any]:
+    return {
+        "id": task.id,
+        "room_id": task.room_id,
+        "title": task.title,
+        "status": task.status,
+        "assignee": task.assignee,
+        "repo": task.repo,
+        "branch": task.branch,
+        "contracts": task.contracts or [],
+        "summary": task.summary or "",
+        "updated_at": task.updated_at,
+        "active_lease": _lease_to_dict(active_lease) if active_lease is not None else None,
+    }
+
+
+async def list_tasks(
+    session: AsyncSession,
+    room_id: UUID,
+    *,
+    status: str | None = None,
+    repo: str | None = None,
+    assignee: str | None = None,
+) -> list[dict[str, Any]]:
+    stmt = select(Task).where(Task.room_id == room_id)
+    if status:
+        if status not in VALID_TASK_STATUSES:
+            raise ValidationError(
+                f"Invalid status '{status}'. Expected one of {sorted(VALID_TASK_STATUSES)}"
+            )
+        stmt = stmt.where(Task.status == status)
+    if repo:
+        stmt = stmt.where(Task.repo == repo)
+    if assignee:
+        stmt = stmt.where(Task.assignee == assignee)
+    stmt = stmt.order_by(desc(Task.updated_at))
+    tasks = list((await session.execute(stmt)).scalars().all())
+    if not tasks:
+        return []
+
+    leases = await _fetch_active_leases(session, room_id)
+    lease_by_task: dict[UUID, Lease] = {}
+    for lease in leases:
+        # Keep the longest-lived active lease per task for summary display.
+        existing = lease_by_task.get(lease.task_id)
+        if existing is None or lease.expires_at > existing.expires_at:
+            lease_by_task[lease.task_id] = lease
+
+    return [_task_to_dict(task, lease_by_task.get(task.id)) for task in tasks]
+
+
+async def create_task(
+    session: AsyncSession,
+    auth: ActorContext,
+    *,
+    title: str,
+    status: str = "todo",
+    assignee: str | None = None,
+    repo: str | None = None,
+    branch: str | None = None,
+    contracts: list[str] | None = None,
+    summary: str = "",
+) -> dict[str, Any]:
+    if status not in VALID_TASK_STATUSES:
+        raise ValidationError(
+            f"Invalid status '{status}'. Expected one of {sorted(VALID_TASK_STATUSES)}"
+        )
+    clean_title, _ = redact_text(title.strip())
+    clean_summary, _ = redact_text(summary.strip()) if summary else ("", 0)
+    clean_contracts, _ = redact_value(contracts or [])
+    now = datetime.now(UTC)
+    task = Task(
+        room_id=auth.room_id,
+        title=clean_title,
+        status=status,
+        assignee=assignee.strip() if assignee and assignee.strip() else None,
+        repo=repo.strip() if repo and repo.strip() else None,
+        branch=branch.strip() if branch and branch.strip() else None,
+        contracts=[str(c).strip() for c in clean_contracts if str(c).strip()],
+        summary=clean_summary,
+        updated_at=now,
+    )
+    session.add(task)
+    await session.flush()
+    return _task_to_dict(task, None)
+
+
+async def update_task(
+    session: AsyncSession,
+    auth: ActorContext,
+    *,
+    task_id: UUID,
+    updates: dict[str, Any],
+) -> dict[str, Any]:
+    task = (
+        await session.execute(
+            select(Task).where(and_(Task.id == task_id, Task.room_id == auth.room_id))
+        )
+    ).scalar_one_or_none()
+    if task is None:
+        raise NotFoundError("Task not found in this room")
+
+    if "status" in updates and updates["status"] is not None:
+        st = str(updates["status"]).strip().lower()
+        if st not in VALID_TASK_STATUSES:
+            raise ValidationError(
+                f"Invalid status '{st}'. Expected one of {sorted(VALID_TASK_STATUSES)}"
+            )
+        task.status = st
+    if "title" in updates and updates["title"] is not None:
+        task.title = redact_text(str(updates["title"]).strip())[0]
+    if "summary" in updates and updates["summary"] is not None:
+        task.summary = redact_text(str(updates["summary"]).strip())[0]
+    if "assignee" in updates:
+        val = updates["assignee"]
+        task.assignee = str(val).strip() if val and str(val).strip() else None
+    if "repo" in updates:
+        val = updates["repo"]
+        task.repo = str(val).strip() if val and str(val).strip() else None
+    if "branch" in updates:
+        val = updates["branch"]
+        task.branch = str(val).strip() if val and str(val).strip() else None
+    if "contracts" in updates and updates["contracts"] is not None:
+        clean_contracts, _ = redact_value(updates["contracts"])
+        task.contracts = [str(c).strip() for c in clean_contracts if str(c).strip()]
+
+    task.updated_at = datetime.now(UTC)
+    await session.flush()
+
+    active_leases = await _fetch_active_leases(session, auth.room_id)
+    active_lease = next((le for le in active_leases if le.task_id == task.id), None)
+    return _task_to_dict(task, active_lease)
+
+
+async def delete_task(
+    session: AsyncSession,
+    auth: ActorContext,
+    *,
+    task_id: UUID,
+) -> None:
+    task = (
+        await session.execute(
+            select(Task).where(and_(Task.id == task_id, Task.room_id == auth.room_id))
+        )
+    ).scalar_one_or_none()
+    if task is None:
+        raise NotFoundError("Task not found in this room")
+    await session.delete(task)
+    await session.flush()
+
+
+async def list_tokens(
+    session: AsyncSession,
+    room_id: UUID,
+    redis: Redis,
+) -> list[dict[str, Any]]:
+    stmt = (
+        select(ApiToken)
+        .where(ApiToken.room_id == room_id)
+        .order_by(ApiToken.revoked_at.is_not(None).asc(), desc(ApiToken.created_at))
+    )
+    rows = list((await session.execute(stmt)).scalars().all())
+    active_seats = await list_active_seats(redis, room_id)
+    seat_by_id = {str(s["token_id"]): int(s["ttl_seconds"]) for s in active_seats}
+
+    return [
+        {
+            "id": tok.id,
+            "room_id": tok.room_id,
+            "member_name": tok.member_name,
+            "role": tok.role,
+            "revoked_at": tok.revoked_at,
+            "last_seen_at": tok.last_seen_at,
+            "created_at": tok.created_at,
+            "seat_active": str(tok.id) in seat_by_id and tok.revoked_at is None,
+            "seat_ttl_seconds": seat_by_id.get(str(tok.id), 0) if tok.revoked_at is None else 0,
+        }
+        for tok in rows
+    ]
+
+
+async def list_events(
+    session: AsyncSession,
+    room_id: UUID,
+    *,
+    event_type: str | None = None,
+    compressed: bool | None = None,
+    task_id: UUID | None = None,
+    query: str | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> dict[str, Any]:
+    filters = [Event.room_id == room_id]
+    if event_type:
+        filters.append(Event.event_type == event_type.strip().lower())
+    if compressed is not None:
+        filters.append(Event.compressed.is_(compressed))
+    if task_id is not None:
+        filters.append(Event.task_id == task_id)
+    if query and query.strip():
+        pattern = f"%{query.strip()}%"
+        filters.append(
+            or_(
+                Event.actor.ilike(pattern),
+                Event.event_type.ilike(pattern),
+                Event.payload.cast(String).ilike(pattern),
+            )
+        )
+
+    total = int(
+        (await session.execute(select(func.count(Event.id)).where(and_(*filters)))).scalar_one()
+    )
+    stmt = (
+        select(Event)
+        .where(and_(*filters))
+        .order_by(desc(Event.created_at), desc(Event.id))
+        .limit(max(1, min(limit, 200)))
+        .offset(max(0, offset))
+    )
+    rows = list((await session.execute(stmt)).scalars().all())
+    return {
+        "items": [
+            {
+                "id": ev.id,
+                "room_id": ev.room_id,
+                "task_id": ev.task_id,
+                "actor": ev.actor,
+                "event_type": ev.event_type,
+                "payload": ev.payload or {},
+                "compressed": ev.compressed,
+                "created_at": ev.created_at,
+            }
+            for ev in rows
+        ],
+        "total": total,
+        "limit": max(1, min(limit, 200)),
+        "offset": max(0, offset),
+    }
+
+
+async def get_conflicts_matrix(
+    session: AsyncSession,
+    room_id: UUID,
+) -> list[dict[str, Any]]:
+    leases = await _fetch_active_leases(session, room_id)
+    edges: list[dict[str, Any]] = []
+    for i in range(len(leases)):
+        la = leases[i]
+        rest = leases[i + 1 :]
+        if not rest:
+            break
+        hits = detect_lease_conflicts(la.paths or [], la.contracts or [], rest)
+        for hit in hits:
+            edges.append(
+                {
+                    "lease_a_id": la.id,
+                    "lease_b_id": UUID(hit["lease_id"]),
+                    "task_a_id": la.task_id,
+                    "task_b_id": UUID(hit["task_id"]),
+                    "owner_a": la.owner,
+                    "owner_b": hit["owner"],
+                    "overlapping_paths": hit["overlapping_paths"],
+                    "overlapping_contracts": hit["overlapping_contracts"],
+                }
+            )
+    return edges
