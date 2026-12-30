@@ -98,4 +98,28 @@ test("429 SEAT_LIMIT_REACHED formats occupant list clearly", async () => {
       return true;
     },
   );
+
+  // Verify 429 SEAT_LIMIT_REACHED surfaces inside SessionStart systemMessage and fails open on PreToolUse.
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "wb-seat429-"));
+  try {
+    const paths = getScopePaths("project", { projectRoot: tmp });
+    const creds = makeCreds(tmp);
+    const startRes = await handleSessionStart({ workspacePaths: [tmp] }, creds, paths, client, {
+      spawnHeartbeat: false,
+    });
+    const injected = startRes.injectSteps?.[0]?.systemMessage?.systemMessage ?? "";
+    assert.ok(injected.includes("Seat limit reached (4 max)"));
+    assert.ok(injected.includes("alice (240s left)"));
+    assert.ok(injected.includes("bob (120s left)"));
+
+    const preRes = await handlePreEdit(
+      { toolCall: { name: "edit_file", args: { Path: path.join(tmp, "src/index.ts") } }, workspacePaths: [tmp] },
+      creds,
+      paths,
+      client,
+    );
+    assert.equal(preRes.decision, "allow");
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });

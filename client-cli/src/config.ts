@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -94,16 +95,41 @@ export function readJsonFile<T = Record<string, unknown>>(filePath: string): T |
   }
 }
 
+export function restrictFilePermissions(filePath: string, mode: number): boolean {
+  if (process.platform !== "win32") {
+    try {
+      fs.chmodSync(filePath, mode);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  // Best-effort Windows ACL tightening for owner-only files (0600).
+  if (mode === 0o600) {
+    try {
+      const user =
+        process.env.USERDOMAIN && process.env.USERNAME
+          ? `${process.env.USERDOMAIN}\\${process.env.USERNAME}`
+          : process.env.USERNAME || os.userInfo().username;
+      execFileSync(
+        "icacls",
+        [filePath, "/inheritance:r", "/grant:r", `${user}:(R,W)`],
+        { stdio: "ignore", windowsHide: true },
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
 export function writeJsonFile(filePath: string, data: unknown, mode?: number): void {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const content = JSON.stringify(data, null, 2) + "\n";
   fs.writeFileSync(filePath, content, { encoding: "utf8", mode });
-  if (mode !== undefined && process.platform !== "win32") {
-    try {
-      fs.chmodSync(filePath, mode);
-    } catch {
-      // Ignore chmod failures on restricted filesystems.
-    }
+  if (mode !== undefined) {
+    restrictFilePermissions(filePath, mode);
   }
 }
 

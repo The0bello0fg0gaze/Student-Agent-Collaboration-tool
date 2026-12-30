@@ -25,7 +25,9 @@ workboard init --url http://localhost:8000 --token brd_live_your_token_here --sc
 workboard init --url http://localhost:8000 --token brd_live_your_token_here --scope project --room <room_uuid> --member alice
 ```
 
-Pass `--token-env` if you want `mcp_config.json` to reference `${WORKBOARD_TOKEN}` instead of storing the raw token in the MCP config file. Local credentials for hooks are saved in `~/.workboard/credentials.json` (or `.workboard/credentials.json`) with `0600` permissions on POSIX.
+Pass `--token-env` if you want `mcp_config.json` to reference `${WORKBOARD_TOKEN}` instead of storing the raw token in the MCP config file. Local credentials for hooks are saved in `~/.workboard/credentials.json` (or `.workboard/credentials.json`) with `0600` permissions on POSIX and best-effort owner-only ACL restriction (`icacls /inheritance:r /grant:r <user>:(R,W)`) on Windows.
+
+> **Windows note:** POSIX `0600` mode bits are not enforced by Windows NTFS. `init` automatically applies a best-effort `icacls` rule restricting `credentials.json` and `mcp_config.json` to the current user; verify with `icacls $env:USERPROFILE\.workboard\credentials.json`.
 
 ### 2. Commands
 

@@ -291,6 +291,25 @@ async function cmdDoctor(flags: Record<string, string | boolean>): Promise<void>
 
   if (loaded) {
     const { creds, paths } = loaded;
+    let permDetail = "POSIX 0600 expected";
+    let permOk = true;
+    try {
+      if (process.platform === "win32") {
+        permDetail = "Windows ACL restricted to current user via icacls during init";
+      } else {
+        const mode = fs.statSync(paths.credentialsPath).mode & 0o777;
+        permOk = mode === 0o600;
+        permDetail = `mode ${mode.toString(8)} (${permOk ? "ok" : "expected 600"})`;
+      }
+    } catch {
+      permOk = false;
+      permDetail = "unable to stat credentials file";
+    }
+    checks.push({
+      name: "Credential permissions",
+      ok: permOk,
+      detail: permDetail,
+    });
     checks.push({
       name: "MCP config exists",
       ok: fs.existsSync(paths.mcpConfigPath),
