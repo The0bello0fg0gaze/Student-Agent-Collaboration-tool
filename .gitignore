@@ -9,4 +9,7 @@ dist/
 build/
 client-cli/node_modules/
 client-cli/dist/
+frontend/node_modules/
+frontend/dist/
+*.tsbuildinfo
 .workboard/

@@ -30,6 +30,16 @@ _SECRET_PATTERNS: list[tuple[re.Pattern[str], str]] = [
         re.compile(r"\bbrd_live_[A-Za-z0-9_\-]{12,}"),
         "[REDACTED:BOARD_TOKEN]",
     ),
+    # xAI / Grok API keys
+    (
+        re.compile(r"\bxai-[A-Za-z0-9_\-]{20,}"),
+        "[REDACTED:XAI_KEY]",
+    ),
+    # Google AI Studio / Cloud AQ. authorization keys
+    (
+        re.compile(r"\bAQ\.[A-Za-z0-9._\-]{20,}"),
+        "[REDACTED:GOOGLE_AUTH_KEY]",
+    ),
     # JWTs
     (
         re.compile(r"\beyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\b"),

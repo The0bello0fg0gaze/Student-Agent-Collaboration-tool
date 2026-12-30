@@ -1,0 +1,203 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Alata", system-ui, sans-serif;
+  --font-sans: "Instrument Sans", system-ui, sans-serif;
+  --font-mono: "Red Hat Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+/* =========================================================================
+   Agentic Work Board — Visual Presets (Obsidian Atlas | Cobalt | Daylight)
+   Synced with Stitch Canvas DESIGN.md + HexBrain-inspired Obsidian Atlas
+   ========================================================================= */
+
+:root,
+[data-preset="obsidian"] {
+  --bg: #141210;
+  --bg-elevated: #1b1815;
+  --surface-lowest: #0e0c0b;
+  --surface-low: #191613;
+  --surface: #211e1a;
+  --surface-high: #2b2722;
+  --text: #ede8df;
+  --text-muted: #9f988c;
+  --text-subtle: #6f695f;
+  --border: rgba(237, 232, 223, 0.12);
+  --border-strong: rgba(237, 232, 223, 0.24);
+  --hairline: rgba(237, 232, 223, 0.16);
+  --conflict: #e85d3f;
+  --conflict-soft: rgba(232, 93, 63, 0.18);
+  --success: #5eead4;
+  --success-soft: rgba(94, 234, 212, 0.14);
+  --warning: #eab308;
+  --warning-soft: rgba(234, 179, 8, 0.14);
+  --atlas-ring-tick: rgba(237, 232, 223, 0.34);
+  --atlas-grid: rgba(237, 232, 223, 0.08);
+  --shadow-drawer: 0 24px 64px rgba(0, 0, 0, 0.6);
+  color-scheme: dark;
+}
+
+[data-preset="cobalt"] {
+  --bg: #11131b;
+  --bg-elevated: #151822;
+  --surface-lowest: #0c0e16;
+  --surface-low: #191b23;
+  --surface: #1d1f27;
+  --surface-high: #282a32;
+  --text: #e1e2ed;
+  --text-muted: #9fa4b8;
+  --text-subtle: #6c7185;
+  --border: rgba(195, 198, 215, 0.14);
+  --border-strong: rgba(195, 198, 215, 0.28);
+  --hairline: rgba(180, 197, 255, 0.18);
+  --conflict: #f43f5e;
+  --conflict-soft: rgba(244, 63, 94, 0.18);
+  --success: #5eead4;
+  --success-soft: rgba(94, 234, 212, 0.14);
+  --warning: #fcd34d;
+  --warning-soft: rgba(252, 211, 77, 0.14);
+  --atlas-ring-tick: rgba(180, 197, 255, 0.36);
+  --atlas-grid: rgba(180, 197, 255, 0.08);
+  --shadow-drawer: 0 24px 64px rgba(0, 0, 0, 0.55);
+  color-scheme: dark;
+}
+
+[data-preset="daylight"] {
+  --bg: #faf8ff;
+  --bg-elevated: #ffffff;
+  --surface-lowest: #ffffff;
+  --surface-low: #f3f3fe;
+  --surface: #ededf9;
+  --surface-high: #e7e7f3;
+  --text: #191b23;
+  --text-muted: #434655;
+  --text-subtle: #737686;
+  --border: rgba(25, 27, 35, 0.12);
+  --border-strong: rgba(25, 27, 35, 0.22);
+  --hairline: rgba(25, 27, 35, 0.16);
+  --conflict: #c81e1e;
+  --conflict-soft: rgba(200, 30, 30, 0.1);
+  --success: #0f766e;
+  --success-soft: rgba(15, 118, 110, 0.1);
+  --warning: #b45309;
+  --warning-soft: rgba(180, 83, 9, 0.1);
+  --atlas-ring-tick: rgba(25, 27, 35, 0.36);
+  --atlas-grid: rgba(25, 27, 35, 0.08);
+  --shadow-drawer: 0 20px 48px rgba(25, 27, 35, 0.14);
+  color-scheme: light;
+}
+
+/* Accent swatches from DESIGN.md */
+[data-accent="cobalt"] {
+  --accent: #3b82f6;
+  --accent-soft: rgba(59, 130, 246, 0.16);
+  --accent-contrast: #ffffff;
+}
+[data-accent="emerald"] {
+  --accent: #10b981;
+  --accent-soft: rgba(16, 185, 129, 0.16);
+  --accent-contrast: #042f2e;
+}
+[data-accent="cyan"] {
+  --accent: #06b6d4;
+  --accent-soft: rgba(6, 182, 212, 0.16);
+  --accent-contrast: #042f2e;
+}
+[data-accent="violet"] {
+  --accent: #8b5cf6;
+  --accent-soft: rgba(139, 92, 246, 0.16);
+  --accent-contrast: #ffffff;
+}
+[data-accent="amber"] {
+  --accent: #f59e0b;
+  --accent-soft: rgba(245, 158, 11, 0.18);
+  --accent-contrast: #271200;
+}
+[data-accent="rose"] {
+  --accent: #f43f5e;
+  --accent-soft: rgba(244, 63, 94, 0.16);
+  --accent-contrast: #ffffff;
+}
+
+/* Density tokens */
+[data-density="comfortable"] {
+  --pad-page: 24px;
+  --pad-card: 20px;
+  --gap-grid: 16px;
+}
+[data-density="compact"] {
+  --pad-page: 16px;
+  --pad-card: 12px;
+  --gap-grid: 12px;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  * {
+    border-color: var(--border);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-code {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle pulse for live conflict halos */
+@keyframes atlas-pulse {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.28;
+    transform: scale(1.24);
+  }
+}
+
+.atlas-pulse-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: atlas-pulse 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atlas-pulse-dot {
+    animation: none;
+  }
+}
+
+/* Subtle custom scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-subtle);
+}

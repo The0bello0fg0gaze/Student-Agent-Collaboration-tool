@@ -2,6 +2,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.admin import router as admin_router
 from app.api.health import router as health_router
@@ -33,8 +34,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(
         title="Agentic Work Board",
         version="0.1.0",
-        description="Multi-tenant SaaS Agentic Work Board backend (Phases 1 & 2)",
+        description="Multi-tenant SaaS Agentic Work Board backend (Phases 1–4)",
         lifespan=lifespan,
+    )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=cfg.cors_origins_list,
+        allow_credentials=False,
+        allow_methods=["*"],
+        allow_headers=["Authorization", "Content-Type", "X-Admin-Key"],
+        expose_headers=["Retry-After"],
     )
     app.state.settings = cfg
     app.state.engine = engine
