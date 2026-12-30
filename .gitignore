@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.env
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+client-cli/node_modules/
+client-cli/dist/
+.workboard/

@@ -1,0 +1,25 @@
+{
+  "name": "agentic-work-board-cli",
+  "version": "0.1.0",
+  "description": "Cross-platform Antigravity CLI and lifecycle hooks for Agentic Work Board",
+  "type": "module",
+  "bin": {
+    "workboard": "./dist/src/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "tsc -p tsconfig.json && node --test dist/tests/*.test.js",
+    "clean": "node -e \"import('node:fs').then(fs => fs.rmSync('dist', { recursive: true, force: true }))\""
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0"
+  }
+}
