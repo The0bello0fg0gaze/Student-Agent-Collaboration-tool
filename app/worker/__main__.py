@@ -19,11 +19,17 @@ _TIER_SETTINGS = {
 }
 
 
-async def _run_workers(tier: str) -> None:
+async def _run_workers(tier: str, with_scheduler: bool = False) -> None:
     settings_list = _TIER_SETTINGS[tier]
-    workers = [create_worker(cls, handle_signals=(tier != "all")) for cls in settings_list]
+    handle_signals = tier != "all" and not with_scheduler
+    workers = [create_worker(cls, handle_signals=handle_signals) for cls in settings_list]
+    tasks = [w.async_run() for w in workers]
+    if with_scheduler:
+        from app.worker.scheduler import run_scheduler_loop
+
+        tasks.append(run_scheduler_loop())
     try:
-        await asyncio.gather(*(w.async_run() for w in workers))
+        await asyncio.gather(*tasks)
     except asyncio.CancelledError:
         pass
     finally:
@@ -38,8 +44,13 @@ def main() -> None:
         default="all",
         help="Run worker for a single tier queue or all three tiers concurrently.",
     )
+    parser.add_argument(
+        "--with-scheduler",
+        action="store_true",
+        help="Run the periodic compression cadence scheduler loop inside the same process.",
+    )
     args = parser.parse_args()
-    asyncio.run(_run_workers(args.tier))
+    asyncio.run(_run_workers(args.tier, with_scheduler=args.with_scheduler))
 
 
 if __name__ == "__main__":

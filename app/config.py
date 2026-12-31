@@ -1,7 +1,18 @@
 from functools import lru_cache
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def _normalize_asyncpg_url(value: str | None) -> str | None:
+    if value is None:
+        return None
+    url = value.strip()
+    if url.startswith("postgres://"):
+        return "postgresql+asyncpg://" + url[len("postgres://") :]
+    if url.startswith("postgresql://"):
+        return "postgresql+asyncpg://" + url[len("postgresql://") :]
+    return url
 
 
 class Settings(BaseSettings):
@@ -24,6 +35,13 @@ class Settings(BaseSettings):
     mcp_allowed_hosts: str = "localhost,localhost:*,127.0.0.1,127.0.0.1:*,testserver"
     admin_bootstrap_key: str = ""
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+
+    @field_validator("database_url", "database_migration_url", mode="before")
+    @classmethod
+    def _coerce_asyncpg_scheme(cls, value: str | None) -> str | None:
+        if isinstance(value, str):
+            return _normalize_asyncpg_url(value)
+        return value
 
     # Phase 2: Compression thresholds (uncompressed events per room)
     compress_threshold_starter: int = Field(default=25, ge=1)
